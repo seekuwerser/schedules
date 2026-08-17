@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>みんなの予定調整</title>
+  
+  <!-- React, ReactDOM, Babel (JSXコンパイル用) CDN -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --bg: #F6F8FC;
+      --surface: #FFFFFF;
+      --border: #DADCE0;
+      --border-soft: #E8EAED;
+      --text: #202124;
+      --text-soft: #5F6368;
+      --text-faint: #80868B;
+      --primary: #1A73E8;
+      --primary-dark: #1558B0;
+      --primary-soft: #E8F0FE;
+      --green: #188038;
+      --green-soft: #E6F4EA;
+      --red: #D93025;
+      --shadow-1: 0 1px 2px rgba(60,64,67,0.15), 0 1px 3px rgba(60,64,67,0.1);
+      --shadow-2: 0 1px 3px rgba(60,64,67,0.15), 0 4px 8px rgba(60,64,67,0.12);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      min-height: 100vh;
+      font-family: 'Noto Sans JP', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: var(--text);
+    }
+    .app-root {
+      padding: 16px 12px 60px;
+    }
+    .app-shell { max-width: 480px; margin: 0 auto; }
+
+    .app-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .app-bar-icon { width: 34px; height: 34px; border-radius: 9px; background: var(--primary); color: #fff; display: flex; align-items: center; justify-content: center; box-shadow: var(--shadow-1); flex-shrink: 0; }
+    .app-bar-name { font-size: 15px; font-weight: 700; color: var(--text); letter-spacing: .01em; }
+
+    .hero { padding: 4px 2px 18px; }
+    .hero-title { font-size: 20px; font-weight: 900; line-height: 1.4; margin: 0 0 6px; letter-spacing: -0.01em; }
+    .hero-sub { color: var(--text-soft); font-size: 13px; margin: 0; line-height: 1.5; }
+
+    .list-toolbar { display: flex; justify-content: space-between; align-items: center; margin: 16px 2px 10px; }
+    .list-toolbar-label { font-weight: 700; font-size: 13px; color: var(--text-soft); }
+
+    .icon-btn { width: 36px; height: 36px; border-radius: 50%; border: none; background: transparent; color: var(--text-soft); display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: background .15s; }
+    .icon-btn:hover:not(:disabled) { background: var(--primary-soft); color: var(--primary); }
+    .icon-btn:disabled { opacity: .45; cursor: default; }
+    .spin { animation: spin .9s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .btn-text { background: none; border: none; color: var(--primary); font-weight: 600; font-size: 12.5px; cursor: pointer; padding: 4px 2px; font-family: inherit; white-space: nowrap; }
+
+    .empty-card { background: var(--surface); border: 1px dashed var(--border); border-radius: 12px; padding: 20px 16px; text-align: center; color: var(--text-soft); font-size: 13px; line-height: 1.6; }
+
+    .event-list { display: flex; flex-direction: column; gap: 10px; }
+    .event-card { display: flex; align-items: stretch; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; cursor: pointer; text-align: left; padding: 0; font-family: inherit; width: 100%; box-shadow: var(--shadow-1); transition: transform .1s; }
+    .event-card:active { transform: scale(0.98); }
+    .event-card-bar { width: 5px; flex-shrink: 0; }
+    .event-card-body { padding: 12px 14px; flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    .event-card-name { font-size: 15px; font-weight: 700; }
+    .event-card-range { font-size: 12px; color: var(--text-soft); }
+    .event-card-new { border: 1.5px dashed var(--border); background: transparent; color: var(--primary); font-weight: 700; justify-content: center; align-items: center; padding: 14px; text-align: center; gap: 6px; box-shadow: none; }
+
+    .progress-block { margin: 6px 0 2px; }
+    .progress-row { margin-bottom: 4px; }
+    .progress-label { font-size: 11.5px; font-weight: 700; color: var(--text-soft); display: inline-flex; align-items: center; gap: 4px; }
+    .progress-label-full { color: var(--green); }
+    .progress-track { height: 5px; background: var(--border-soft); border-radius: 999px; overflow: hidden; }
+    .progress-fill { height: 100%; border-radius: 999px; transition: width .3s ease; }
+
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; box-shadow: var(--shadow-1); }
+    .card-title { font-size: 16px; font-weight: 700; margin: 0 0 12px; }
+    .sub-title { font-size: 13.5px; font-weight: 700; margin: 16px 0 8px; color: var(--text-soft); }
+    .field-label { display: block; font-size: 12px; font-weight: 700; color: var(--text-soft); margin: 12px 0 6px; }
+    .field-hint { font-size: 11px; color: var(--text-faint); margin-top: 4px; line-height: 1.4; }
+
+    .text-input, .text-area { width: 100%; border: 1px solid var(--border); background: var(--surface); border-radius: 8px; padding: 10px 12px; font-size: 14px; font-family: inherit; color: var(--text); }
+    .text-input:focus, .text-area:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+    .text-area { resize: vertical; }
+    .date-range-row { display: flex; align-items: center; gap: 6px; }
+    .date-range-row .text-input { min-width: 0; }
+
+    .error-text { color: var(--red); font-size: 12px; margin-top: 8px; }
+    .notice-text { color: var(--primary); font-size: 12px; margin-top: 8px; }
+
+    .btn-row { display: flex; gap: 8px; margin-top: 16px; }
+    .btn-primary, .btn-ghost { flex: 1; border-radius: 8px; padding: 12px 14px; font-weight: 700; font-size: 14px; font-family: inherit; cursor: pointer; border: none; }
+    .btn-primary { background: var(--primary); color: #fff; box-shadow: var(--shadow-1); }
+    .btn-primary:active { background: var(--primary-dark); }
+    .btn-primary:disabled { background: #9AA0A6; box-shadow: none; cursor: default; }
+    .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--text); }
+
+    .name-row { display: flex; gap: 8px; align-items: center; }
+    .name-row .text-input { flex: 1; min-width: 0; }
+
+    .slot-legend { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+    .slot-legend-item { font-size: 11px; color: var(--text-soft); display: inline-flex; align-items: center; gap: 3px; }
+
+    .tab-switch { display: flex; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 3px; gap: 3px; margin: 12px 0 14px; }
+    .tab-btn { flex: 1; border: none; background: transparent; padding: 8px 0; font-size: 13px; font-weight: 700; color: var(--text-soft); border-radius: 8px; cursor: pointer; font-family: inherit; }
+    .tab-btn-active { background: var(--primary); color: #fff; box-shadow: var(--shadow-1); }
+
+    .calendar-scroll { display: flex; flex-direction: column; gap: 16px; margin-top: 4px; }
+    .month-title { font-size: 13.5px; font-weight: 700; margin-bottom: 8px; }
+    .weekday-row, .week-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+    .weekday-cell { text-align: center; font-size: 10.5px; color: var(--text-faint); font-weight: 700; padding-bottom: 4px; }
+    .weekday-sun { color: var(--red); }
+    .weekday-sat { color: var(--primary); }
+    .day-cell { background: var(--surface); border: 1px solid var(--border-soft); border-radius: 8px; min-height: 54px; padding: 3px 2px; display: flex; flex-direction: column; align-items: stretch; gap: 3px; }
+    .day-empty { background: transparent; border: none; }
+    .day-out { background: var(--bg); opacity: 0.35; }
+    .day-num { font-size: 10px; color: var(--text-soft); font-weight: 600; padding-left: 2px; }
+    .day-num-today { background: var(--primary); color: #fff; width: 16px; height: 16px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+    .slot-row { display: flex; gap: 2px; width: 100%; margin-top: auto; }
+    .slot-btn { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 8px; padding: 3px 0; border-radius: 4px; border: 1px solid var(--border); background: var(--surface); color: var(--text-faint); cursor: pointer; font-family: inherit; line-height: 1; }
+    .slot-btn-active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    
+    .heat-stripes { display: flex; flex-direction: column; gap: 2px; width: 100%; margin-top: auto; }
+    .heat-stripe { height: 5px; border-radius: 2px; background: var(--border-soft); }
+    .heat-stripe-full { box-shadow: 0 0 0 1px var(--green) inset; }
+    .heat-legend { display: flex; gap: 12px; font-size: 11px; color: var(--text-soft); margin-bottom: 8px; flex-wrap: wrap; }
+    .swatch { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 3px; }
+    .swatch-partial { background: var(--primary); opacity: 0.55; }
+    .swatch-full { background: var(--green); }
+
+    .ranked-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+    .ranked-item { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; background: var(--surface); border: 1px solid var(--border-soft); border-radius: 8px; padding: 8px 10px; }
+    .ranked-date { font-weight: 700; font-size: 13px; min-width: 65px; }
+    .ranked-slots { display: flex; gap: 4px; flex-wrap: wrap; }
+    .ranked-slot { font-size: 10.5px; background: var(--bg); padding: 2px 7px; border-radius: 999px; color: var(--text-soft); display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--border-soft); }
+    .ranked-slot-full { background: var(--green-soft); color: var(--green); font-weight: 700; border-color: transparent; }
+
+    .idea-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+    .idea-item { display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--border-soft); border-radius: 8px; padding: 10px 12px; }
+    .idea-avatar { width: 26px; height: 26px; border-radius: 50%; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; flex-shrink: 0; }
+    .idea-text { flex: 1; font-size: 13.5px; }
+    .idea-name { font-size: 11px; color: var(--text-soft); }
+
+    .detail-topbar { display: flex; align-items: flex-start; gap: 6px; margin-bottom: 4px; }
+    .detail-topbar-title { flex: 1; min-width: 0; padding-top: 4px; }
+    .detail-title { font-size: 18px; font-weight: 800; margin: 0 0 2px; line-height: 1.3; word-break: break-word; }
+    .detail-range { font-size: 12px; color: var(--text-soft); }
+    .section-gap { height: 14px; }
+
+    .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #323232; color: #fff; padding: 8px 16px; border-radius: 8px; font-size: 12.5px; z-index: 50; box-shadow: var(--shadow-2); }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useCallback } = React;
+
+    /* ---------- SVGアイコン ---------- */
+    function IconArrowLeft(props) {
+      return (
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+          <path d="M19 12H5M12 19l-7-7 7-7" />
+        </svg>
+      );
+    }
+    function IconRefresh(props) {
+      return (
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+          <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+          <path d="M21 3v6h-6" />
+        </svg>
+      );
+    }
+    function IconPlus(props) {
+      return (
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" {...props}>
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+      );
+    }
+    function IconCalendarMark(props) {
+      return (
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+          <rect x="3" y="4.5" width="18" height="16" rx="3" />
+          <path d="M3 9.5h18M8 2.5v4M16 2.5v4" />
+        </svg>
+      );
+    }
+    function IconCheck(props) {
+      return (
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+          <path d="M20 6L9 17l-5-5" />
+        </svg>
+      );
+    }
+    function IconSunrise(props) {
+      return (
+        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+          <circle cx="12" cy="14" r="3.6" />
+          <path d="M12 3v3.2M4.9 14H2M22 14h-2.9M5.7 8.9l1.4 1.4M18.3 8.9l-1.4 1.4M6 20h12" />
+        </svg>
+      );
+    }
+    function IconSun(props) {
+      return (
+        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+          <circle cx="12" cy="12" r="4.2" />
+          <path d="M12 2.6v2.8M12 18.6v2.8M4.4 4.4l2 2M17.6 17.6l2 2M2.6 12h2.8M18.6 12h2.8M4.4 19.6l2-2M17.6 6.4l2-2" />
+        </svg>
+      );
+    }
+    function IconMoon(props) {
+      return (
+        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+          <path d="M20 14.3A8 8 0 1 1 9.7 4a6.4 6.4 0 0 0 10.3 10.3z" />
+        </svg>
+      );
+    }
+
+    /* ---------- 定数・設定 ---------- */
+    const SLOTS = [
+      { key: 'morning', label: '朝', full: '朝（〜12時）', Icon: IconSunrise },
+      { key: 'afternoon', label: '昼', full: '昼（12〜17時）', Icon: IconSun },
+      { key: 'night', label: '夜', full: '夜（17時〜）', Icon: IconMoon },
+    ];
+    const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
+    const EVENT_LIST_KEY = 'schedule-event-list';
+    const NAME_COLORS = ['#D50000', '#E67C73', '#F4511E', '#0B8043', '#039BE5', '#3F51B5', '#8E24AA', '#616161'];
+
+    /* ---------- ユーティリティ ---------- */
+    function uid() {
+      return 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+    }
+    function toISO(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+    function fromISO(s) {
+      const [y, m, d] = s.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+    function formatShort(dateISO) {
+      const d = fromISO(dateISO);
+      return `${d.getMonth() + 1}/${d.getDate()}(${WEEKDAYS[d.getDay()]})`;
+    }
+    function todayISO() { return toISO(new Date()); }
+    function monthsInRange(startISO, endISO) {
+      const start = fromISO(startISO);
+      const end = fromISO(endISO);
+      const months = [];
+      let cur = new Date(start.getFullYear(), start.getMonth(), 1);
+      const last = new Date(end.getFullYear(), end.getMonth(), 1);
+      let guard = 0;
+      while (cur <= last && guard < 36) {
+        months.push({ year: cur.getFullYear(), month: cur.getMonth() });
+        cur = new Date(cur.getFullYear(), cur.getMonth() + 1, 1);
+        guard++;
+      }
+      return months;
+    }
+    function buildMonthGrid(year, month) {
+      const first = new Date(year, month, 1);
+      const startOffset = first.getDay();
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const cells = [];
+      for (let i = 0; i < startOffset; i++) cells.push(null);
+      for (let d = 1; d <= daysInMonth; d++) cells.push(new Date(year, month, d));
+      while (cells.length % 7 !== 0) cells.push(null);
+      const weeks = [];
+      for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+      return weeks;
+    }
+    function stringColor(str, list) {
+      let h = 0;
+      for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
+      return list[h % list.length];
+    }
+    function nameColor(name) { return stringColor(name, NAME_COLORS); }
+    function eventColor(id) { return stringColor(id, NAME_COLORS); }
+
+    /* ---------- ストレージ処理 (localStorage標準) ---------- */
+    function eventKey(id) { return `schedule-event-${id}`; }
+
+    async function loadEventList() {
+      try {
+        const res = localStorage.getItem(EVENT_LIST_KEY);
+        return res ? JSON.parse(res) : [];
+      } catch (e) { return []; }
+    }
+    async function saveEventList(list) {
+      try { localStorage.setItem(EVENT_LIST_KEY, JSON.stringify(list)); }
+      catch (e) { console.error('save list failed', e); }
+    }
+    async function loadEventData(id) {
+      try {
+        const res = localStorage.getItem(eventKey(id));
+        return res ? JSON.parse(res) : null;
+      } catch (e) { return null; }
+    }
+    async function saveEventData(id, data) {
+      try { localStorage.setItem(eventKey(id), JSON.stringify(data)); return true; }
+      catch (e) { console.error('save event failed', e); return false; }
+    }
+
+    /* ---------- コンポーネント ---------- */
+    function ProgressPill({ current, total }) {
+      const full = current >= total;
+      const ratio = total > 0 ? Math.min(1, current / total) : 0;
+      return (
+        <div className="progress-block">
+          <div className="progress-row">
+            <span className={`progress-label ${full ? 'progress-label-full' : ''}`}>
+              {full && <IconCheck />} {current} / {total} 人回答済み
+            </span>
+          </div>
+          <div className="progress-track">
+            <div className="progress-fill" style={{ width: `${ratio * 100}%`, background: full ? 'var(--green)' : 'var(--primary)' }} />
+          </div>
+        </div>
+      );
+    }
+
+    function MonthCalendar({ year, month, startISO, endISO, renderDay }) {
+      const weeks = buildMonthGrid(year, month);
+      return (
+        <div className="month-block">
+          <div className="month-title">{year}年{month + 1}月</div>
+          <div className="weekday-row">
+            {WEEKDAYS.map((w, i) => (
+              <div key={w} className={`weekday-cell ${i === 0 ? 'weekday-sun' : ''} ${i === 6 ? 'weekday-sat' : ''}`}>{w}</div>
+            ))}
+          </div>
+          {weeks.map((week, wi) => (
+            <div className="week-row" key={wi}>
+              {week.map((date, di) => {
+                if (!date) return <div className="day-cell day-empty" key={di} />;
+                const iso = toISO(date);
+                const inRange = iso >= startISO && iso <= endISO;
+                const isToday = iso === todayISO();
+                return (
+                  <div className={`day-cell ${inRange ? '' : 'day-out'}`} key={di}>
+                    <span className={`day-num ${isToday ? 'day-num-today' : ''}`}>{date.getDate()}</span>
+                    {inRange && renderDay(iso)}
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    function CreateEventScreen({ onCreate, onCancel, busy }) {
+      const [name, setName] = useState('');
+      const [groupSize, setGroupSize] = useState(4);
+      const [startDate, setStartDate] = useState(todayISO());
+      const [endDate, setEndDate] = useState(toISO(new Date(Date.now() + 1000 * 60 * 60 * 24 * 30)));
+      const [err, setErr] = useState('');
+
+      function submit() {
+        if (!name.trim()) { setErr('予定の名前を入力してください。'); return; }
+        if (!groupSize || Number(groupSize) < 1) { setErr('参加人数は1人以上にしてください。'); return; }
+        if (startDate > endDate) { setErr('候補期間の開始日は終了日より前にしてください。'); return; }
+        setErr('');
+        onCreate({ name: name.trim(), groupSize: Number(groupSize), startDate, endDate });
+      }
+
+      return (
+        <div className="card">
+          <h2 className="card-title">新しい予定を作成</h2>
+
+          <label className="field-label">予定の名前</label>
+          <input className="text-input" value={name} onChange={e => setName(e.target.value)} placeholder="例：日光キャンプ、いつメン集合" />
+
+          <label className="field-label">参加人数（全員そろう人数・最大10人程度推奨）</label>
+          <input className="text-input" type="number" min="1" max="99" value={groupSize} onChange={e => setGroupSize(e.target.value)} />
+          <div className="field-hint">全員分の回答がそろうと「やりたいこと」候補が確定します。</div>
+
+          <label className="field-label">候補期間</label>
+          <div className="date-range-row">
+            <input className="text-input" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} />
+            <span className="date-range-sep">〜</span>
+            <input className="text-input" type="date" value={endDate} onChange={e => setEndDate(e.target.value)} />
+          </div>
+
+          {err && <div className="error-text">{err}</div>}
+
+          <div className="btn-row">
+            <button className="btn-ghost" onClick={onCancel} disabled={busy}>戻る</button>
+            <button className="btn-primary" onClick={submit} disabled={busy}>{busy ? '作成中…' : '予定を作成する'}</button>
+          </div>
+        </div>
+      );
+    }
+
+    function EventListScreen({ events, loading, onOpen, onCreateClick, onRefresh }) {
+      return (
+        <div>
+          <div className="app-bar">
+            <div className="app-bar-icon"><IconCalendarMark /></div>
+            <span className="app-bar-name">予定調整</span>
+          </div>
+
+          <div className="hero">
+            <h1 className="hero-title">みんなの空いてる日を<br />ひと目でチェック</h1>
+            <p className="hero-sub">日程を出し合って、全員の予定が合う日を見つけよう。</p>
+          </div>
+
+          <div className="list-toolbar">
+            <span className="list-toolbar-label">予定一覧</span>
+            <button className="icon-btn" onClick={onRefresh} disabled={loading} aria-label="一覧を更新">
+              <IconRefresh className={loading ? 'spin' : ''} />
+            </button>
+          </div>
+
+          {events.length === 0 && !loading && (
+            <div className="empty-card">まだ予定がありません。最初の予定をつくってみましょう。</div>
+          )}
+
+          <div className="event-list">
+            {events.map(ev => (
+              <button key={ev.id} className="event-card" onClick={() => onOpen(ev.id)}>
+                <div className="event-card-bar" style={{ background: eventColor(ev.id) }} />
+                <div className="event-card-body">
+                  <div className="event-card-name">{ev.name}</div>
+                  <div className="event-card-range">{formatShort(ev.startDate)} 〜 {formatShort(ev.endDate)}</div>
+                  <ProgressPill current={ev.responseCount || 0} total={ev.groupSize} />
+                </div>
+              </button>
+            ))}
+            <button className="event-card event-card-new" onClick={onCreateClick}>
+              <IconPlus /> 新しい予定をつくる
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    function ResponseForm({ event, onSubmit, busy }) {
+      const [name, setName] = useState('');
+      const [selections, setSelections] = useState({});
+      const [idea, setIdea] = useState('');
+      const [err, setErr] = useState('');
+      const [notice, setNotice] = useState('');
+
+      const months = monthsInRange(event.startDate, event.endDate);
+
+      function toggleSlot(iso, slotKey) {
+        setSelections(prev => {
+          const cur = new Set(prev[iso] || []);
+          if (cur.has(slotKey)) cur.delete(slotKey); else cur.add(slotKey);
+          const next = { ...prev };
+          if (cur.size === 0) delete next[iso]; else next[iso] = Array.from(cur);
+          return next;
+        });
+      }
+
+      function loadPrevious() {
+        const trimmed = name.trim();
+        if (!trimmed) { setErr('先に名前を入力してください。'); setNotice(''); return; }
+        const existing = (event.responses || []).find(r => r.name.trim().toLowerCase() === trimmed.toLowerCase());
+        if (!existing) { setNotice('この名前の回答はまだありません。新規に入力してください。'); setErr(''); return; }
+        setSelections(existing.dates || {});
+        setIdea(existing.wantToDo || '');
+        setNotice('前回の回答を読み込みました。内容を直して送信すると上書きされます。');
+        setErr('');
+      }
+
+      function submit() {
+        const trimmed = name.trim();
+        if (!trimmed) { setErr('名前を入力してください。'); return; }
+        if (Object.keys(selections).length === 0) { setErr('空いている日を1つ以上選んでください。'); return; }
+        setErr('');
+        onSubmit({
+          name: trimmed,
+          dates: selections,
+          wantToDo: idea.trim(),
+          submittedAt: new Date().toISOString(),
+        });
+      }
+
+      return (
+        <div className="card">
+          <h3 className="card-title">自分の空き日を入力する</h3>
+
+          <label className="field-label">名前</label>
+          <div className="name-row">
+            <input className="text-input" value={name} onChange={e => setName(e.target.value)} placeholder="LINEで分かる名前" />
+            <button className="btn-text" onClick={loadPrevious}>前回回答読込</button>
+          </div>
+
+          <label className="field-label">空いている時間帯（タップで選択）</label>
+          <div className="slot-legend">
+            {SLOTS.map(s => (
+              <span key={s.key} className="slot-legend-item"><s.Icon />{s.full}</span>
+            ))}
+          </div>
+
+          <div className="calendar-scroll">
+            {months.map(m => (
+              <MonthCalendar
+                key={`${m.year}-${m.month}`}
+                year={m.year} month={m.month}
+                startISO={event.startDate} endISO={event.endDate}
+                renderDay={(iso) => (
+                  <div className="slot-row">
+                    {SLOTS.map(s => {
+                      const active = (selections[iso] || []).includes(s.key);
+                      return (
+                        <button
+                          type="button"
+                          key={s.key}
+                          className={`slot-btn ${active ? 'slot-btn-active' : ''}`}
+                          onClick={() => toggleSlot(iso, s.key)}
+                        ><s.Icon /><span>{s.label}</span></button>
+                      );
+                    })}
+                  </div>
+                )}
+              />
+            ))}
+          </div>
+
+          <label className="field-label">やりたいこと（任意）</label>
+          <textarea className="text-area" rows={2} value={idea} onChange={e => setIdea(e.target.value)} placeholder="例：バーベキュー、日帰り温泉" />
+
+          {err && <div className="error-text">{err}</div>}
+          {!err && notice && <div className="notice-text">{notice}</div>}
+
+          <div className="btn-row">
+            <button className="btn-primary" onClick={submit} disabled={busy}>{busy ? '送信中…' : '送信する'}</button>
+          </div>
+        </div>
+      );
+    }
+
+    function AvailabilitySection({ event }) {
+      const responses = event.responses || [];
+      const months = monthsInRange(event.startDate, event.endDate);
+
+      function countsFor(iso) {
+        const counts = {};
+        SLOTS.forEach(s => { counts[s.key] = 0; });
+        responses.forEach(r => {
+          const slots = (r.dates || {})[iso] || [];
+          slots.forEach(sk => { if (counts[sk] !== undefined) counts[sk]++; });
+        });
+        return counts;
+      }
+
+      const rankedDates = [];
+      {
+        const end0 = fromISO(event.endDate);
+        let d = fromISO(event.startDate);
+        let guard = 0;
+        while (d <= end0 && guard < 400) {
+          const iso = toISO(d);
+          const counts = countsFor(iso);
+          const hasAny = SLOTS.some(s => counts[s.key] > 0);
+          if (hasAny) rankedDates.push({ iso, counts });
+          d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
+          guard++;
+        }
+      }
+
+      return (
+        <div className="card">
+          <h3 className="card-title">みんなの空き状況</h3>
+          {responses.length === 0 ? (
+            <div className="empty-card">まだ誰も回答していません。</div>
+          ) : (
+            <>
+              <div className="heat-legend">
+                <span><i className="swatch swatch-partial" />誰かがOK</span>
+                <span><i className="swatch swatch-full" />全員OK</span>
+              </div>
+              <div className="calendar-scroll">
+                {months.map(m => (
+                  <MonthCalendar
+                    key={`${m.year}-${m.month}`}
+                    year={m.year} month={m.month}
+                    startISO={event.startDate} endISO={event.endDate}
+                    renderDay={(iso) => {
+                      const counts = countsFor(iso);
+                      return (
+                        <div className="heat-stripes">
+                          {SLOTS.map(s => {
+                            const c = counts[s.key];
+                            const ratio = Math.min(1, c / event.groupSize);
+                            const full = c >= event.groupSize && c > 0;
+                            const style = c === 0 ? {} : full
+                              ? { background: 'var(--green)' }
+                              : { background: 'var(--primary)', opacity: 0.25 + ratio * 0.6 };
+                            return <div key={s.key} className="heat-stripe" style={style} title={`${s.label}: ${c}人`} />;
+                          })}
+                        </div>
+                      );
+                    }}
+                  />
+                ))}
+              </div>
+
+              <h4 className="sub-title">候補日一覧</h4>
+              {rankedDates.length === 0 ? (
+                <div className="empty-card">重なっている日はまだありません。</div>
+              ) : (
+                <ul className="ranked-list">
+                  {rankedDates.map(({ iso, counts }) => (
+                    <li key={iso} className="ranked-item">
+                      <span className="ranked-date">{formatShort(iso)}</span>
+                      <span className="ranked-slots">
+                        {SLOTS.map(s => counts[s.key] > 0 && (
+                          <span key={s.key} className={`ranked-slot ${counts[s.key] >= event.groupSize ? 'ranked-slot-full' : ''}`}>
+                            {counts[s.key] >= event.groupSize && <IconCheck />}
+                            {s.label}{counts[s.key]}人{counts[s.key] >= event.groupSize ? '（全員OK）' : ''}
+                          </span>
+                        ))}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
+        </div>
+      );
+    }
+
+    function IdeasSection({ event }) {
+      const responses = event.responses || [];
+      const reached = responses.length >= event.groupSize;
+      const ideas = responses.filter(r => r.wantToDo && r.wantToDo.trim() !== '');
+
+      return (
+        <div className="card">
+          <h3 className="card-title">やりたいこと候補</h3>
+          {!reached ? (
+            <div className="empty-card">
+              あと{Math.max(0, event.groupSize - responses.length)}人の回答を待っています。全員そろったら候補が出そろいます。
+            </div>
+          ) : ideas.length === 0 ? (
+            <div className="empty-card">やりたいことの提案はありませんでした。LINEで話し合ってみましょう。</div>
+          ) : (
+            <ul className="idea-list">
+              {ideas.map((r, i) => (
+                <li key={i} className="idea-item">
+                  <span className="idea-avatar" style={{ background: nameColor(r.name) }}>{r.name.slice(0, 1)}</span>
+                  <span className="idea-text">{r.wantToDo}</span>
+                  <span className="idea-name">{r.name}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      );
+    }
+
+    function EventDetailScreen({ event, onSubmit, onBack, onRefresh, busy, refreshing }) {
+      const [tab, setTab] = useState('respond');
+      const responded = (event.responses || []).length;
+
+      return (
+        <div>
+          <div className="detail-topbar">
+            <button className="icon-btn" onClick={onBack} aria-label="一覧へ戻る"><IconArrowLeft /></button>
+            <div className="detail-topbar-title">
+              <div className="detail-title">{event.name}</div>
+              <div className="detail-range">{formatShort(event.startDate)} 〜 {formatShort(event.endDate)}</div>
+            </div>
+            <button className="icon-btn" onClick={onRefresh} disabled={refreshing} aria-label="最新状況を取得">
+              <IconRefresh className={refreshing ? 'spin' : ''} />
+            </button>
+          </div>
+
+          <ProgressPill current={responded} total={event.groupSize} />
+
+          <div className="tab-switch">
+            <button className={`tab-btn ${tab === 'respond' ? 'tab-btn-active' : ''}`} onClick={() => setTab('respond')}>回答する</button>
+            <button className={`tab-btn ${tab === 'results' ? 'tab-btn-active' : ''}`} onClick={() => setTab('results')}>結果を見る</button>
+          </div>
+
+          {tab === 'respond' && (
+            <ResponseForm event={event} onSubmit={onSubmit} busy={busy} />
+          )}
+          {tab === 'results' && (
+            <>
+              <AvailabilitySection event={event} />
+              <div className="section-gap" />
+              <IdeasSection event={event} />
+            </>
+          )}
+        </div>
+      );
+    }
+
+    function App() {
+      const [view, setView] = useState('list');
+      const [events, setEvents] = useState([]);
+      const [listLoading, setListLoading] = useState(true);
+      const [activeId, setActiveId] = useState(null);
+      const [activeEvent, setActiveEvent] = useState(null);
+      const [busy, setBusy] = useState(false);
+      const [refreshing, setRefreshing] = useState(false);
+      const [toast, setToast] = useState('');
+
+      const refreshList = useCallback(async () => {
+        setListLoading(true);
+        const list = await loadEventList();
+        list.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+        setEvents(list);
+        setListLoading(false);
+      }, []);
+
+      useEffect(() => { refreshList(); }, [refreshList]);
+
+      useEffect(() => {
+        if (toast) {
+          const t = setTimeout(() => setToast(''), 2500);
+          return () => clearTimeout(t);
+        }
+      }, [toast]);
+
+      async function handleCreate(form) {
+        setBusy(true);
+        const id = uid();
+        const now = new Date().toISOString();
+        const eventData = { id, ...form, responses: [], createdAt: now };
+        await saveEventData(id, eventData);
+        const list = await loadEventList();
+        list.push({ id, name: form.name, groupSize: form.groupSize, startDate: form.startDate, endDate: form.endDate, createdAt: now, responseCount: 0 });
+        await saveEventList(list);
+        setBusy(false);
+        setActiveId(id);
+        setActiveEvent(eventData);
+        setView('detail');
+        setToast('予定をつくりました。');
+      }
+
+      async function openEvent(id) {
+        setView('detail');
+        setActiveId(id);
+        setActiveEvent(null);
+        const data = await loadEventData(id);
+        setActiveEvent(data);
+      }
+
+      async function handleRefreshDetail() {
+        if (!activeId) return;
+        setRefreshing(true);
+        const data = await loadEventData(activeId);
+        setActiveEvent(data);
+        setRefreshing(false);
+      }
+
+      async function handleSubmitResponse(response) {
+        if (!activeId) return;
+        setBusy(true);
+        const fresh = (await loadEventData(activeId)) || activeEvent;
+        const responses = (fresh.responses || []).filter(r => r.name.trim().toLowerCase() !== response.name.trim().toLowerCase());
+        responses.push(response);
+        const updated = { ...fresh, responses };
+        await saveEventData(activeId, updated);
+        const list = await loadEventList();
+        const idx = list.findIndex(e => e.id === activeId);
+        if (idx >= 0) { list[idx].responseCount = responses.length; await saveEventList(list); }
+        setActiveEvent(updated);
+        setBusy(false);
+        setToast('回答を送信しました。');
+      }
+
+      function goBack() {
+        setView('list');
+        setActiveId(null);
+        setActiveEvent(null);
+        refreshList();
+      }
+
+      return (
+        <div className="app-root">
+          {toast && <div className="toast">{toast}</div>}
+          <div className="app-shell">
+            {view === 'list' && (
+              <EventListScreen
+                events={events}
+                loading={listLoading}
+                onOpen={openEvent}
+                onCreateClick={() => setView('create')}
+                onRefresh={refreshList}
+              />
+            )}
+            {view === 'create' && (
+              <CreateEventScreen onCreate={handleCreate} onCancel={() => setView('list')} busy={busy} />
+            )}
+            {view === 'detail' && (
+              activeEvent ? (
+                <EventDetailScreen
+                  event={activeEvent}
+                  onSubmit={handleSubmitResponse}
+                  onBack={goBack}
+                  onRefresh={handleRefreshDetail}
+                  busy={busy}
+                  refreshing={refreshing}
+                />
+              ) : (
+                <div className="empty-card">読み込み中…</div>
+              )
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
